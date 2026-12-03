@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pobierz najnowsze komunikaty o wodzie wodociągowej z Gov.pl."""
+"""Pobierz komunikaty PSSE z Gov.pl dla miejscowości z ostatnich N dni."""
 
 import argparse
 import json
@@ -19,9 +19,6 @@ from pypdf.errors import PyPdfError
 
 DEFAULT_SOURCE = "https://www.gov.pl/web/psse-pruszcz-gdanski/komunikaty"
 DATE = re.compile(r"\b(?:(\d{1,2})[./-](\d{1,2})[./-](\d{4})|(\d{4})-(\d{2})-(\d{2}))\b")
-WATER = re.compile(
-    r"\b(?:wodociag\w*|wod[aye]\s+(?:przeznaczon\w*\s+)?do spozycia|wod[aye] z kranu)\b"
-)
 
 
 @dataclass(frozen=True)
@@ -45,6 +42,13 @@ def first_date(value):
         except ValueError:
             continue
     return None
+
+
+def publication_date(node):
+    date_node = node.select_one(".date, time")
+    if date_node is None:
+        return None
+    return first_date(date_node.get("datetime") or date_node.get_text(" "))
 
 
 def fetch(url):
@@ -90,9 +94,7 @@ def listing(url):
             if not title or article_url in seen:
                 continue
             seen.add(article_url)
-            date_node = preview.select_one(".date, time")
-            published = first_date(date_node.get("datetime") or date_node.get_text(" ")) if date_node else None
-            yield Entry(article_url, title, published or first_date(title))
+            yield Entry(article_url, title, publication_date(preview))
 
         if len(seen) == previous_count:
             raise ValueError(f"Nie udało się odczytać listy komunikatów — {base_url}")
@@ -137,13 +139,12 @@ def read_pdf(url):
     return text
 
 
-def recent_notices(entries, locality, aliases, limit):
+def recent_notices(entries, locality, aliases, start_day, end_day):
     names = [normalize(name) for name in (locality, *aliases)]
     places = re.compile(r"\b(?:" + "|".join(re.escape(name) for name in names if name) + r")\b")
 
     def matches(value):
-        value = normalize(value)
-        return WATER.search(value) and places.search(value)
+        return places.search(normalize(value))
 
     seen_urls = set()
     standalone_pdfs = set()
@@ -152,18 +153,19 @@ def recent_notices(entries, locality, aliases, limit):
     ordered = sorted(entries, key=lambda entry: (entry.day or date.max, not entry.pdf), reverse=True)
 
     for entry in ordered:
-        if len(records) >= limit and entry.day and entry.day < records[limit - 1][0]:
-            break
-        if entry.url in seen_urls:
+        day = entry.day
+        if entry.url in seen_urls or (day and not start_day <= day <= end_day):
             continue
+        title = entry.title
         if entry.pdf:
-            body = read_pdf(entry.url) if not entry.day or not matches(entry.title) else ""
+            body = read_pdf(entry.url) if not day or not matches(title) else ""
             pdfs = [entry]
-            title = entry.title
         else:
             url, page = html(entry.url)
             main = page.select_one("main, [role=main], article") or page
-            title = entry.title
+            day = day or publication_date(main) or first_date(title)
+            if day and not start_day <= day <= end_day:
+                continue
             body = " ".join(node.get_text(" ", strip=True) for node in main.select(".editor-content"))
             if not body:
                 body = " ".join(node.get_text(" ", strip=True) for node in main.select("p, li"))
@@ -179,9 +181,12 @@ def recent_notices(entries, locality, aliases, limit):
 
         if not matches(f"{title} {body}"):
             continue
-        day = entry.day or first_date(body)
+        day = day or first_date(body)
         if not day:
-            raise ValueError(f"Brak daty pasującego komunikatu — {entry.url}")
+            print(f"Pominięto komunikat bez daty — {entry.url}", file=sys.stderr)
+            continue
+        if not start_day <= day <= end_day:
+            continue
         pdf_urls = list(dict.fromkeys(pdf.url for pdf in pdfs))
         title_key = (day, normalize(title))
         # Wspólny załącznik pozwala rozpoznać kopię ze strony gminy.
@@ -203,30 +208,48 @@ def recent_notices(entries, locality, aliases, limit):
             "url": entry.url,
             "pdf": pdf_urls,
         }))
-        records.sort(key=lambda record: record[0], reverse=True)
 
-    return [record for _, record in records[:limit]]
+    records.sort(key=lambda record: record[0], reverse=True)
+    return [record for _, record in records]
+
+
+def parse_today(value):
+    try:
+        today = date.fromisoformat(value)
+    except ValueError:
+        today = None
+    if today is None or value != today.isoformat():
+        raise argparse.ArgumentTypeError("podaj datę w formacie RRRR-MM-DD")
+    return today
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("miejscowosc", help="Nazwa miejscowości, np. Bielkówko")
-    parser.add_argument("-n", type=int, default=5, help="Liczba wyników (domyślnie 5)")
+    parser.add_argument(
+        "-n", "--days", type=int, default=5,
+        help="Liczba dni łącznie z datą odniesienia (domyślnie 5)",
+    )
+    parser.add_argument(
+        "--today", type=parse_today, default=date.today(),
+        help="Data odniesienia RRRR-MM-DD (domyślnie dzisiaj)",
+    )
     parser.add_argument("--source", default=DEFAULT_SOURCE, help="Adres listy komunikatów PSSE na Gov.pl")
     parser.add_argument("--materials", action="append", default=[], help="Dodatkowa strona z PDF-ami, np. strona gminy")
     parser.add_argument("--alias", action="append", default=[], help="Dodatkowa forma nazwy, np. Bielkówku")
     args = parser.parse_args()
-    if args.n < 1:
+    if args.days < 1:
         parser.error("-n musi być większe od zera")
     if not normalize(args.miejscowosc):
         parser.error("Podaj nazwę miejscowości")
+    start_day = date.fromordinal(max(1, args.today.toordinal() - args.days + 1))
     try:
         entries = list(listing(args.source))
         for materials in args.materials:
             url, page = html(materials)
             main_content = page.select_one("main, [role=main], article") or page
             entries.extend(attachments(main_content, url))
-        records = recent_notices(entries, args.miejscowosc, args.alias, args.n)
+        records = recent_notices(entries, args.miejscowosc, args.alias, start_day, args.today)
     except ValueError as error:
         print(error, file=sys.stderr)
         return 1
