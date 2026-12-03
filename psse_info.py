@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import logging
 import re
 import sys
 import unicodedata
@@ -18,7 +19,15 @@ from pypdf.errors import PyPdfError
 
 
 DEFAULT_SOURCE = "https://www.gov.pl/web/psse-pruszcz-gdanski/komunikaty"
-DATE = re.compile(r"\b(?:(\d{1,2})[./-](\d{1,2})[./-](\d{4})|(\d{4})-(\d{2})-(\d{2}))\b")
+logger = logging.getLogger(__name__)
+DATE = re.compile(
+    r"\b(?:(\d{1,2})[./-](\d{1,2})[./-](\d{4})\b|(\d{4})-(\d{2})-(\d{2})(?=\b|T\d))"
+)
+PDF_HEADING = re.compile(r"^\s*(?:komunikat|informacja|ogłoszenie)\s+(?:nr\.?\s+|\d+\s*/)", re.I | re.M)
+PDF_RECIPIENTS = re.compile(r"\b(?:otrzymuje|otrzymują|rozdzielnik)\s*:", re.I)
+PUBLICATION_DATE = ".date, time, .article-date"
+SERVICE_AREA = re.compile(r"\bzaopatruj\w+ (?:w wode )?miejscowosci (.+)")
+PARTIAL_AREA = re.compile(r"\b(?:m in|miedzy innymi|i inne|oraz inne|itp|itd)\b")
 
 
 @dataclass(frozen=True)
@@ -44,11 +53,16 @@ def first_date(value):
     return None
 
 
+def read_date_node(node):
+    return first_date(node.get("datetime", "")) or first_date(node.get_text(" "))
+
+
 def publication_date(node):
-    date_node = node.select_one(".date, time")
-    if date_node is None:
-        return None
-    return first_date(date_node.get("datetime") or date_node.get_text(" "))
+    for date_node in node.select(PUBLICATION_DATE):
+        day = read_date_node(date_node)
+        if day:
+            return day
+    return None
 
 
 def fetch(url):
@@ -70,6 +84,41 @@ def link_text(link):
     return (label or link).get_text(" ", strip=True)
 
 
+def preview_date(link, content):
+    node = link
+    while node is not content:
+        dates = node.select(PUBLICATION_DATE)
+        if dates:
+            if len(dates) == 1:
+                return read_date_node(dates[0])
+            # Wspólny kontener może zawierać daty wielu komunikatów.
+            return None
+        if node.name in ("li", "article"):
+            return None
+        node = node.parent
+    return None
+
+
+def listing_entries(page, base_url):
+    source = urlsplit(base_url)
+    section = source.path.rstrip("/").rsplit("/", 1)[0] + "/"
+    content = page.select_one("main, [role=main], #main-content") or page
+    preview_links = {id(link) for link in content.select("a.art-prev[href], .art-prev a[href]")}
+    for link in content.select("a[href]"):
+        if link.find_parent(["nav", "footer"]):
+            continue
+        target = urlsplit(urljoin(base_url, link["href"]))
+        path = target.path.rstrip("/")
+        if target.netloc != source.netloc or not path.startswith(section) or path == source.path.rstrip("/"):
+            continue
+        title = link_text(link)
+        if not title:
+            continue
+        day = preview_date(link, content)
+        if id(link) in preview_links or day:
+            yield Entry(urlunsplit(target._replace(fragment="")), title, day)
+
+
 def listing(url):
     base_url, page = html(url)
     source = urlsplit(base_url)
@@ -79,25 +128,17 @@ def listing(url):
     last_page = page_number
     seen = set()
     while True:
-        previews = page.select(".art-prev")
         previous_count = len(seen)
-        for preview in previews:
-            link = preview if preview.name == "a" else preview.select_one(
-                "a.title[href], .title a[href], a[href]:has(.title)"
-            )
-            if link is None:
-                link = preview.select_one("a[href]:not(:has(img))") or preview.select_one("a[href]")
-            if link is None or not link.get("href"):
+        for entry in listing_entries(page, base_url):
+            if entry.url in seen:
                 continue
-            article_url = urljoin(base_url, link["href"])
-            title = link_text(link)
-            if not title or article_url in seen:
-                continue
-            seen.add(article_url)
-            yield Entry(article_url, title, publication_date(preview))
+            seen.add(entry.url)
+            logger.debug("Odczytano z listy — %s — %s — %s", entry.day or "brak daty", entry.title, entry.url)
+            yield entry
 
         if len(seen) == previous_count:
             raise ValueError(f"Nie udało się odczytać listy komunikatów — {base_url}")
+        logger.debug("Strona %s — odczytano %s wpisów", page_number, len(seen) - previous_count)
 
         for link in page.select("a[href]"):
             target = urlsplit(urljoin(base_url, link["href"]))
@@ -139,12 +180,33 @@ def read_pdf(url):
     return text
 
 
+def pdf_subject_text(text):
+    heading = PDF_HEADING.search(text)
+    if heading:
+        text = text[heading.start():]
+    return PDF_RECIPIENTS.split(text, maxsplit=1)[0]
+
+
+def listed_service_area(title):
+    match = SERVICE_AREA.search(normalize(title))
+    if not match or title.rstrip().endswith(("…", "...")):
+        return None
+    places = match[1]
+    return None if PARTIAL_AREA.search(places) else places
+
+
 def recent_notices(entries, locality, aliases, start_day, end_day):
     names = [normalize(name) for name in (locality, *aliases)]
-    places = re.compile(r"\b(?:" + "|".join(re.escape(name) for name in names if name) + r")\b")
+    place_pattern = r"\b(?:" + "|".join(re.escape(name) for name in names if name) + r")\b"
+    places = re.compile(place_pattern)
+    issuer = re.compile(
+        r"\b(?:(?:panstwow\w+ powiatow\w+ inspektor\w* sanitarn\w+|"
+        r"powiatow\w+ stacj\w+ sanitarno epidemiologiczn\w+|ppis|psse) (?:w|we|z)|"
+        r"(?:urzad\w*|urzed\w*|wojt\w*) gminy) " + place_pattern
+    )
 
     def matches(value):
-        return places.search(normalize(value))
+        return places.search(issuer.sub(" ", normalize(value)))
 
     seen_urls = set()
     standalone_pdfs = set()
@@ -154,43 +216,62 @@ def recent_notices(entries, locality, aliases, start_day, end_day):
 
     for entry in ordered:
         day = entry.day
-        if entry.url in seen_urls or (day and not start_day <= day <= end_day):
+        if entry.url in seen_urls:
+            logger.debug("Pominięto powtórzony adres — %s", entry.url)
+            continue
+        if day and not start_day <= day <= end_day:
+            logger.debug("Data z listy poza zakresem — %s — %s", day, entry.url)
             continue
         title = entry.title
+        service_area = listed_service_area(title)
+        if service_area and not matches(service_area):
+            logger.debug("Miejscowość poza strefą wskazaną w tytule — %s — %s", service_area, entry.url)
+            continue
         if entry.pdf:
             body = read_pdf(entry.url) if not day or not matches(title) else ""
             pdfs = [entry]
         else:
             url, page = html(entry.url)
-            main = page.select_one("main, [role=main], article") or page
+            main = page.select_one("main, [role=main]") or page
+            main = main.select_one("article") or main
+            for element in main.select("nav, footer, [role=navigation], [role=contentinfo]"):
+                element.decompose()
+            heading = main.select_one("h1, h2")
+            article_title = heading.get_text(" ", strip=True) if heading else ""
             day = day or publication_date(main) or first_date(title)
             if day and not start_day <= day <= end_day:
+                logger.debug("Data artykułu poza zakresem — %s — %s", day, entry.url)
                 continue
             body = " ".join(node.get_text(" ", strip=True) for node in main.select(".editor-content"))
             if not body:
                 body = " ".join(node.get_text(" ", strip=True) for node in main.select("p, li"))
+            body = f"{article_title} {body}"
             pdfs = list(attachments(main, url))
             if not matches(f"{title} {body}"):
                 for pdf in pdfs:
                     pdf_text = f"{title} {body} {pdf.title}"
                     if not matches(pdf_text):
-                        pdf_text += " " + read_pdf(pdf.url)
+                        pdf_text += " " + pdf_subject_text(read_pdf(pdf.url))
                     if matches(pdf_text):
                         body = pdf_text
                         break
 
-        if not matches(f"{title} {body}"):
+        subject = pdf_subject_text(body) if entry.pdf else body
+        if not matches(f"{title} {subject}"):
+            logger.debug("Brak dopasowania miejscowości — %s", entry.url)
             continue
         day = day or first_date(body)
         if not day:
             print(f"Pominięto komunikat bez daty — {entry.url}", file=sys.stderr)
             continue
         if not start_day <= day <= end_day:
+            logger.debug("Data z treści poza zakresem — %s — %s", day, entry.url)
             continue
         pdf_urls = list(dict.fromkeys(pdf.url for pdf in pdfs))
         title_key = (day, normalize(title))
         # Wspólny załącznik pozwala rozpoznać kopię ze strony gminy.
         if title_key in seen_titles:
+            logger.debug("Pominięto powtórzony tytuł — %s — %s", day, entry.url)
             continue
         seen_titles.add(title_key)
         seen_urls.add(entry.url)
@@ -208,6 +289,7 @@ def recent_notices(entries, locality, aliases, start_day, end_day):
             "url": entry.url,
             "pdf": pdf_urls,
         }))
+        logger.debug("Dodano do wyników — %s — %s", day, entry.url)
 
     records.sort(key=lambda record: record[0], reverse=True)
     return [record for _, record in records]
@@ -237,12 +319,16 @@ def main():
     parser.add_argument("--source", default=DEFAULT_SOURCE, help="Adres listy komunikatów PSSE na Gov.pl")
     parser.add_argument("--materials", action="append", default=[], help="Dodatkowa strona z PDF-ami, np. strona gminy")
     parser.add_argument("--alias", action="append", default=[], help="Dodatkowa forma nazwy, np. Bielkówku")
+    parser.add_argument("--debug", action="store_true", help="Wypisz przebieg wyszukiwania na stderr")
     args = parser.parse_args()
     if args.days < 1:
         parser.error("-n musi być większe od zera")
     if not normalize(args.miejscowosc):
         parser.error("Podaj nazwę miejscowości")
     start_day = date.fromordinal(max(1, args.today.toordinal() - args.days + 1))
+    if args.debug:
+        logging.basicConfig(level=logging.DEBUG, format="%(message)s")
+        logger.debug("Źródło — %s, zakres — %s do %s", args.source, start_day, args.today)
     try:
         entries = list(listing(args.source))
         for materials in args.materials:
