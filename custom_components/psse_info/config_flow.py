@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright 2026 Marcin Ślusarz <marcin.slusarz@gmail.com>
+
 """Konfiguracja źródła i miejscowości."""
 
 import logging

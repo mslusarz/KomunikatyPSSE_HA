@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright 2026 Marcin Ślusarz <marcin.slusarz@gmail.com>
+
 """Pobierz komunikaty PSSE z Gov.pl dla miejscowości z ostatnich N dni."""
 
 import argparse

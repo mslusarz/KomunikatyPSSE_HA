@@ -36,3 +36,7 @@ python3 psse_info.py Ostrownica --alias Ostrownicy -n 365 \
 ```
 
 Testy lokalne uruchom poleceniem `python3 -m unittest -v`.
+
+## Licencja
+
+Kod udostępniono na licencji MIT. [Tekst licencji](LICENSE)

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright 2026 Marcin Ślusarz <marcin.slusarz@gmail.com>
+
 import json
 import unittest
 from contextlib import redirect_stderr, redirect_stdout

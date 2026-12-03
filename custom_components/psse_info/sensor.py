@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright 2026 Marcin Ślusarz <marcin.slusarz@gmail.com>
+
 """Encja komunikatów odczytanych przez skrypt psse_info."""
 
 from homeassistant.components.sensor import SensorEntity
