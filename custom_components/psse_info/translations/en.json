@@ -1,0 +1,24 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "PSSE notices",
+        "data": {
+          "locality": "Locality",
+          "source": "PSSE notice list URL",
+          "aliases": "Alternative locality names, separated by commas",
+          "days": "Number of days to look back, including today",
+          "materials": "Additional URL with PDF notices"
+        }
+      }
+    },
+    "error": {
+      "invalid_locality": "Enter a locality name.",
+      "invalid_url": "Enter a valid HTTP or HTTPS URL.",
+      "cannot_read_source": "Could not read notices from this URL."
+    },
+    "abort": {
+      "already_configured": "This list is already configured for this locality."
+    }
+  }
+}

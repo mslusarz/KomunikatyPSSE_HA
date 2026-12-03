@@ -1,0 +1,24 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Komunikaty PSSE",
+        "data": {
+          "locality": "Miejscowość",
+          "source": "Adres listy komunikatów PSSE",
+          "aliases": "Dodatkowe formy nazwy oddzielone przecinkami",
+          "days": "Liczba dni łącznie z dzisiejszym",
+          "materials": "Dodatkowy adres strony z komunikatami w PDF"
+        }
+      }
+    },
+    "error": {
+      "invalid_locality": "Podaj nazwę miejscowości.",
+      "invalid_url": "Podaj poprawny adres HTTP lub HTTPS.",
+      "cannot_read_source": "Nie udało się odczytać komunikatów z tego adresu."
+    },
+    "abort": {
+      "already_configured": "Ta lista jest już skonfigurowana dla tej miejscowości."
+    }
+  }
+}

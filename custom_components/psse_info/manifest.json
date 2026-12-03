@@ -1,0 +1,10 @@
+{
+  "domain": "psse_info",
+  "name": "Komunikaty PSSE",
+  "codeowners": [],
+  "config_flow": true,
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "requirements": ["beautifulsoup4==4.14.3", "pypdf==6.9.2"],
+  "version": "0.1.0"
+}
