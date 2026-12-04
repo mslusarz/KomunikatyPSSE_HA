@@ -23,7 +23,7 @@ Integracja pobiera komunikaty z Gov.pl dla wybranej miejscowości. Pierwsza encj
 
 W **Ustawienia → Urządzenia i usługi → Dodaj integrację** wybierz **Komunikaty PSSE**. Domyślna konfiguracja korzysta z listy PSSE w Zwoleniu i wyszukuje komunikaty dla Ostrownicy z ostatnich 365 dni.
 
-Interwał odświeżania zmienisz w opcjach skonfigurowanej integracji. Podaj liczbę pełnych godzin, co najmniej 1. Po zapisaniu ustawienia Home Assistant przeładuje integrację i pobierze dane od razu.
+W **Ustawienia → Urządzenia i usługi → Komunikaty PSSE → Konfiguruj** możesz zmienić miejscowość, aliasy, adres listy komunikatów, dodatkowy adres strony z PDF-ami, liczbę dni i interwał odświeżania. Interwał podaj w pełnych godzinach, co najmniej 1. Po zapisaniu zmian Home Assistant przeładuje integrację i pobierze dane od razu.
 
 W automatyzacji użyj zmiany atrybutu `url` encji ostatniego komunikatu, aby wykryć nowy wpis również wtedy, gdy liczba komunikatów się nie zmieniła.
 

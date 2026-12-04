@@ -7,8 +7,9 @@
           "locality": "Miejscowość",
           "source": "Adres listy komunikatów PSSE",
           "aliases": "Dodatkowe formy nazwy oddzielone przecinkami",
-          "days": "Liczba dni łącznie z dzisiejszym",
-          "materials": "Dodatkowy adres strony z komunikatami w PDF"
+          "days": "Liczba dni łącznie z dniem dzisiejszym",
+          "materials": "Dodatkowy adres strony z komunikatami w PDF",
+          "refresh_hours": "Interwał odświeżania (godziny)"
         }
       }
     },
@@ -26,9 +27,20 @@
       "init": {
         "title": "Ustawienia komunikatów PSSE",
         "data": {
+          "locality": "Miejscowość",
+          "source": "Adres listy komunikatów PSSE",
+          "aliases": "Dodatkowe formy nazwy oddzielone przecinkami",
+          "days": "Liczba dni łącznie z dniem dzisiejszym",
+          "materials": "Dodatkowy adres strony z komunikatami w PDF",
           "refresh_hours": "Interwał odświeżania (godziny)"
         }
       }
+    },
+    "error": {
+      "invalid_locality": "Podaj nazwę miejscowości.",
+      "invalid_url": "Podaj poprawny adres HTTP lub HTTPS.",
+      "cannot_read_source": "Nie udało się odczytać komunikatów z tego adresu.",
+      "already_configured": "Ta lista jest już skonfigurowana dla tej miejscowości."
     }
   },
   "entity": {
