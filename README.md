@@ -29,22 +29,28 @@ W automatyzacji użyj zmiany atrybutu `url` encji ostatniego komunikatu, aby wyk
 
 ## Ostatni komunikat na pulpicie
 
-W edycji pulpitu dodaj kartę **Ręczna** i wklej poniższy YAML. Jeśli identyfikator encji ostatniego komunikatu w Twojej instalacji jest inny, podstaw go w linii `{% set entity = ... %}`. [Karta Markdown w Home Assistant](https://www.home-assistant.io/dashboards/markdown/)
+Otwórz encję wyświetlającą datę ostatniego komunikatu i w jej ustawieniach skopiuj **Identyfikator encji** zaczynający się od `sensor.`. W edycji pulpitu dodaj kartę **Ręczna**, wklej poniższy YAML i podmień przykładowy identyfikator w linii `{% set entity = ... %}`. [Karta Markdown w Home Assistant](https://www.home-assistant.io/dashboards/markdown/)
 
 ```yaml
 type: markdown
 title: Ostatni komunikat PSSE
 content: |
-  {% set entity = 'sensor.psse_ostrownica_latest_notice' %}
-  {% set url = state_attr(entity, 'url') %}
-  {% if has_value(entity) and url %}
-  **{{ states(entity) }}** · {{ state_attr(entity, 'title') | e }}
-
-  [Otwórz komunikat](<{{ url }}>)
-  {% elif is_state(entity, 'unavailable') %}
+  {% set entity = 'sensor.psse_ostrownica_ostatni_komunikat' %}
+  {% set notice = states[entity] %}
+  {% if notice is none %}
+  Nie znaleziono encji `{{ entity }}`. Sprawdź identyfikator w pierwszej linii szablonu.
+  {% elif notice.state == 'unavailable' %}
   Komunikaty są chwilowo niedostępne.
-  {% else %}
+  {% elif notice.state == 'unknown' %}
   Brak komunikatów w wybranym okresie.
+  {% else %}
+  **{{ notice.state }}** · {{ notice.attributes.get('title', '') | e }}
+
+  {% if notice.attributes.get('url') %}
+  [Otwórz komunikat](<{{ notice.attributes.url }}>)
+  {% else %}
+  Encja nie udostępnia adresu komunikatu. Sprawdź, czy karta wskazuje encję ostatniego komunikatu.
+  {% endif %}
   {% endif %}
 ```
 
