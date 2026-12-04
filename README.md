@@ -1,6 +1,6 @@
 # Komunikaty PSSE w Home Assistant
 
-Integracja pobiera komunikaty z Gov.pl dla wybranej miejscowości. Stan encji to liczba dopasowanych wpisów. Atrybuty zawierają listę komunikatów oraz datę, tytuł i adres najnowszego wpisu. Domyślnie dane są odświeżane co 3 godziny.
+Integracja pobiera komunikaty z Gov.pl dla wybranej miejscowości. Pierwsza encja podaje liczbę dopasowanych wpisów i udostępnia ich listę. Druga pokazuje datę najnowszego komunikatu oraz przechowuje jego tytuł i adres w atrybutach. Domyślnie dane są odświeżane co 3 godziny.
 
 ## Instalacja z GitHuba
 
@@ -25,7 +25,28 @@ W **Ustawienia → Urządzenia i usługi → Dodaj integrację** wybierz **Komun
 
 Interwał odświeżania zmienisz w opcjach skonfigurowanej integracji. Podaj liczbę pełnych godzin, co najmniej 1. Po zapisaniu ustawienia Home Assistant przeładuje integrację i pobierze dane od razu.
 
-W automatyzacji użyj zmiany atrybutu `latest_url`, aby wykryć inny najnowszy komunikat również wtedy, gdy liczba wpisów się nie zmieniła.
+W automatyzacji użyj zmiany atrybutu `url` encji ostatniego komunikatu, aby wykryć nowy wpis również wtedy, gdy liczba komunikatów się nie zmieniła.
+
+## Ostatni komunikat na pulpicie
+
+W edycji pulpitu dodaj kartę **Ręczna** i wklej poniższy YAML. Jeśli identyfikator encji ostatniego komunikatu w Twojej instalacji jest inny, podstaw go w linii `{% set entity = ... %}`. [Karta Markdown w Home Assistant](https://www.home-assistant.io/dashboards/markdown/)
+
+```yaml
+type: markdown
+title: Ostatni komunikat PSSE
+content: |
+  {% set entity = 'sensor.psse_ostrownica_latest_notice' %}
+  {% set url = state_attr(entity, 'url') %}
+  {% if has_value(entity) and url %}
+  **{{ states(entity) }}** · {{ state_attr(entity, 'title') | e }}
+
+  [Otwórz komunikat](<{{ url }}>)
+  {% elif is_state(entity, 'unavailable') %}
+  Komunikaty są chwilowo niedostępne.
+  {% else %}
+  Brak komunikatów w wybranym okresie.
+  {% endif %}
+```
 
 ## Uruchamianie skryptu w terminalu
 

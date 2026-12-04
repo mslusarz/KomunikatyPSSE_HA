@@ -30,5 +30,12 @@
         }
       }
     }
+  },
+  "entity": {
+    "sensor": {
+      "latest_notice": {
+        "name": "{entry_title} latest notice"
+      }
+    }
   }
 }
