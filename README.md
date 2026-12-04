@@ -1,6 +1,6 @@
 # Komunikaty PSSE w Home Assistant
 
-Integracja pobiera komunikaty z Gov.pl dla wybranej miejscowości. Stan encji to liczba dopasowanych wpisów. Atrybuty zawierają listę komunikatów oraz datę, tytuł i adres najnowszego wpisu. Dane są odświeżane co godzinę.
+Integracja pobiera komunikaty z Gov.pl dla wybranej miejscowości. Stan encji to liczba dopasowanych wpisów. Atrybuty zawierają listę komunikatów oraz datę, tytuł i adres najnowszego wpisu. Domyślnie dane są odświeżane co 3 godziny.
 
 ## Instalacja z GitHuba
 
@@ -22,6 +22,8 @@ Integracja pobiera komunikaty z Gov.pl dla wybranej miejscowości. Stan encji to
 ## Konfiguracja integracji
 
 W **Ustawienia → Urządzenia i usługi → Dodaj integrację** wybierz **Komunikaty PSSE**. Domyślna konfiguracja korzysta z listy PSSE w Zwoleniu i wyszukuje komunikaty dla Ostrownicy z ostatnich 365 dni.
+
+Interwał odświeżania zmienisz w opcjach skonfigurowanej integracji. Podaj liczbę pełnych godzin, co najmniej 1. Po zapisaniu ustawienia Home Assistant przeładuje integrację i pobierze dane od razu.
 
 W automatyzacji użyj zmiany atrybutu `latest_url`, aby wykryć inny najnowszy komunikat również wtedy, gdy liczba wpisów się nie zmieniła.
 

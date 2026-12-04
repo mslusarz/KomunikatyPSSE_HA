@@ -12,7 +12,15 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_ALIASES, CONF_DAYS, CONF_LOCALITY, CONF_MATERIALS, CONF_SOURCE
+from .const import (
+    CONF_ALIASES,
+    CONF_DAYS,
+    CONF_LOCALITY,
+    CONF_MATERIALS,
+    CONF_REFRESH_HOURS,
+    CONF_SOURCE,
+    DEFAULT_REFRESH_HOURS,
+)
 from .psse_info import get_notices
 
 _LOGGER = logging.getLogger(__name__)
@@ -41,14 +49,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         _LOGGER,
         config_entry=entry,
         name=entry.title,
-        update_interval=timedelta(hours=1),
+        update_interval=timedelta(hours=entry.options.get(CONF_REFRESH_HOURS, DEFAULT_REFRESH_HOURS)),
         update_method=async_update,
         always_update=False,
     )
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, _PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     return True
+
+
+async def _async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

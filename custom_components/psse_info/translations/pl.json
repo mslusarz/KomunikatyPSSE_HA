@@ -20,5 +20,15 @@
     "abort": {
       "already_configured": "Ta lista jest już skonfigurowana dla tej miejscowości."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Ustawienia komunikatów PSSE",
+        "data": {
+          "refresh_hours": "Interwał odświeżania (godziny)"
+        }
+      }
+    }
   }
 }

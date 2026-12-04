@@ -7,7 +7,8 @@ import logging
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.core import callback
 from homeassistant.helpers import config_validation as cv
 
 from .const import (
@@ -15,10 +16,12 @@ from .const import (
     CONF_DAYS,
     CONF_LOCALITY,
     CONF_MATERIALS,
+    CONF_REFRESH_HOURS,
     CONF_SOURCE,
     DEFAULT_ALIASES,
     DEFAULT_DAYS,
     DEFAULT_LOCALITY,
+    DEFAULT_REFRESH_HOURS,
     DEFAULT_SOURCE,
     DOMAIN,
 )
@@ -27,8 +30,29 @@ from .psse_info import listing, normalize
 _LOGGER = logging.getLogger(__name__)
 
 
+class PsseOptionsFlow(OptionsFlow):
+    async def async_step_init(self, user_input=None) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(
+                title="", data={**self.config_entry.options, **user_input}
+            )
+
+        schema = vol.Schema({
+            vol.Required(
+                CONF_REFRESH_HOURS,
+                default=self.config_entry.options.get(CONF_REFRESH_HOURS, DEFAULT_REFRESH_HOURS),
+            ): vol.All(int, vol.Range(min=1)),
+        })
+        return self.async_show_form(step_id="init", data_schema=schema)
+
+
 class PsseConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> PsseOptionsFlow:
+        return PsseOptionsFlow()
 
     async def async_step_user(self, user_input=None) -> ConfigFlowResult:
         errors = {}

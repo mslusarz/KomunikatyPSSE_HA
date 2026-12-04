@@ -20,5 +20,15 @@
     "abort": {
       "already_configured": "This list is already configured for this locality."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "PSSE notices settings",
+        "data": {
+          "refresh_hours": "Refresh interval (hours)"
+        }
+      }
+    }
   }
 }
